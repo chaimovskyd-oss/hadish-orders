@@ -133,22 +133,22 @@ function b642ab(b64: string) {
   const bin = atob(b64); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes.buffer;
 }
-async function deriveKey(password: string, salt: Uint8Array) {
+async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>) {
   const enc = new TextEncoder();
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 async function encryptText(text: string, password: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv   = crypto.getRandomValues(new Uint8Array(12));
+  const salt = crypto.getRandomValues(new Uint8Array(16)) as Uint8Array<ArrayBuffer>;
+  const iv   = crypto.getRandomValues(new Uint8Array(12)) as Uint8Array<ArrayBuffer>;
   const key  = await deriveKey(password, salt);
   const enc  = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
   return { salt: ab2b64(salt), iv: ab2b64(iv), data: ab2b64(enc) };
 }
 async function decryptText(encrypted: Attachment['encrypted'], password: string) {
   if (!encrypted) throw new Error('Missing encrypted file');
-  const key  = await deriveKey(password, new Uint8Array(b642ab(encrypted.salt)));
-  const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b642ab(encrypted.iv)) }, key, b642ab(encrypted.data));
+  const key  = await deriveKey(password, new Uint8Array(b642ab(encrypted.salt)) as Uint8Array<ArrayBuffer>);
+  const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b642ab(encrypted.iv)) as Uint8Array<ArrayBuffer> }, key, b642ab(encrypted.data));
   return new TextDecoder().decode(data);
 }
 
